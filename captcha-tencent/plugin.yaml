@@ -1,0 +1,112 @@
+id: captcha-tencent
+group: auth
+name: 腾讯云验证码
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: 腾讯云验证码适配器。
+i18n:
+  zh-hans:
+    name: 腾讯云验证码
+    description: 接入腾讯云验证码登录验证。
+  en:
+    name: Tencent Cloud Captcha
+    description: Tencent Cloud Captcha login adapter.
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 提供腾讯云验证码服务端验证 Hook, en: Provide the Tencent Cloud Captcha server-side verification hook }
+    effect: { zh-CN: 系统验证码核心会调用本插件校验 ticket 和 randstr, en: System Captcha Core calls this plugin to verify ticket and randstr }
+  - permission: event.subscribe
+    purpose: { zh-CN: 监听本插件配置变更并刷新腾讯云验证码服务商定义, en: Listen for this plugin's setting changes and refresh the Tencent Captcha provider definition }
+    effect: { zh-CN: 管理员修改验证码应用或 API 密钥后登录验证码配置会即时生效, en: Login captcha configuration is refreshed after admins update captcha app or API credentials }
+  - permission: setting.define
+    purpose: { zh-CN: 注册腾讯云验证码配置项, en: Register Tencent Cloud Captcha settings }
+    effect: { zh-CN: 系统会创建腾讯云验证码插件自己的设置项, en: The system creates settings under the Tencent Captcha plugin namespace }
+  - permission: setting.read
+    purpose: { zh-CN: 读取腾讯云 API 密钥和验证码应用配置, en: Read Tencent Cloud API credentials and captcha app settings }
+    effect: { zh-CN: 插件按管理员配置渲染并验证腾讯云验证码, en: The plugin renders and verifies Tencent Captcha from admin settings }
+  - permission: network.access
+    purpose: { zh-CN: 请求腾讯云 DescribeCaptchaResult 接口, en: Call the Tencent Cloud DescribeCaptchaResult endpoint }
+    effect: { zh-CN: 插件会向腾讯云发送 ticket、randstr、用户 IP 和应用密钥, en: The plugin sends ticket, randstr, user IP, and app credentials to Tencent Cloud }
+  - permission: frontend.component
+    purpose: { zh-CN: 注册腾讯云验证码配置入口, en: Register the Tencent Captcha config entry }
+    effect: { zh-CN: 管理端会加载腾讯云验证码 Vue3 配置页面, en: The admin UI can load the Tencent Captcha Vue 3 config page }
+
+network:
+  egress:
+    - name: tencent_captcha_verify
+      schemes: [https]
+      hosts: [captcha.tencentcloudapi.com]
+      methods: [POST]
+      timeout_seconds: 10
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 校验腾讯云验证码 ticket, en: Verify Tencent Cloud captcha tickets }
+
+events:
+  - name: system.setting_changed
+    handler: on_setting_changed
+
+settings:
+  - key: enabled
+    label: 启用腾讯云验证码
+    description: ''
+    type: bool
+    default: false
+    ui:
+      component: switch
+      order: 10
+  - key: captcha_app_id
+    label: CaptchaAppId
+    description: 腾讯云验证码应用 ID
+    type: int
+    default: 0
+    ui:
+      component: number
+      required: true
+      order: 20
+  - key: app_secret_key
+    label: AppSecretKey
+    description: 腾讯云验证码应用密钥
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 30
+  - key: secret_id
+    label: SecretId
+    description: 腾讯云 API SecretId
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 40
+  - key: secret_key
+    label: SecretKey
+    description: 腾讯云 API SecretKey
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 50
+  - key: captcha_type
+    label: CaptchaType
+    description: 默认 9
+    type: int
+    default: 9
+    ui:
+      component: number
+      order: 60
+
+config_entry:
+  name: CaptchaTencentConfig
+  entry: CaptchaTencentConfig.vue
+  title: 腾讯云验证码配置
+  icon: mdi-qqchat
+  props:
+    title: 腾讯云验证码配置

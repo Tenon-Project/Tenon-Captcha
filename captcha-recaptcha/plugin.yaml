@@ -1,0 +1,110 @@
+id: captcha-recaptcha
+group: auth
+name: Google reCAPTCHA
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: Google reCAPTCHA 验证码适配器。
+i18n:
+  zh-hans:
+    name: Google reCAPTCHA
+    description: 接入 Google reCAPTCHA 登录验证码。
+  en:
+    name: Google reCAPTCHA
+    description: Google reCAPTCHA login captcha adapter.
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 提供 reCAPTCHA 服务端验证 Hook, en: Provide the reCAPTCHA server-side verification hook }
+    effect: { zh-CN: 系统验证码核心会调用本插件校验 reCAPTCHA token, en: System Captcha Core calls this plugin to verify reCAPTCHA tokens }
+  - permission: event.subscribe
+    purpose: { zh-CN: 监听本插件配置变更并刷新 reCAPTCHA 服务商定义, en: Listen for this plugin's setting changes and refresh the reCAPTCHA provider definition }
+    effect: { zh-CN: 管理员修改 Site Key、Secret Key、版本或分数阈值后登录验证码配置会即时生效, en: Login captcha configuration is refreshed after admins update keys, version, or score threshold }
+  - permission: setting.define
+    purpose: { zh-CN: 注册 reCAPTCHA 配置项, en: Register reCAPTCHA settings }
+    effect: { zh-CN: 系统会创建 reCAPTCHA 插件自己的设置项, en: The system creates settings under the reCAPTCHA plugin namespace }
+  - permission: setting.read
+    purpose: { zh-CN: 读取 reCAPTCHA Site Key、Secret Key 和分数阈值, en: Read reCAPTCHA Site Key, Secret Key, and score threshold }
+    effect: { zh-CN: 插件按管理员配置渲染并验证 reCAPTCHA, en: The plugin renders and verifies reCAPTCHA from admin settings }
+  - permission: network.access
+    purpose: { zh-CN: 请求 Google siteverify 接口, en: Call the Google siteverify endpoint }
+    effect: { zh-CN: 插件会向 Google 发送验证码 token、secret 和用户 IP, en: The plugin sends captcha token, secret, and user IP to Google }
+  - permission: frontend.component
+    purpose: { zh-CN: 注册 reCAPTCHA 配置入口, en: Register the reCAPTCHA config entry }
+    effect: { zh-CN: 管理端会加载 reCAPTCHA Vue3 配置页面, en: The admin UI can load the reCAPTCHA Vue 3 config page }
+
+network:
+  egress:
+    - name: recaptcha_verify
+      schemes: [https]
+      hosts: [www.google.com]
+      methods: [POST]
+      timeout_seconds: 10
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 校验 Google reCAPTCHA token, en: Verify Google reCAPTCHA tokens }
+
+events:
+  - name: system.setting_changed
+    handler: on_setting_changed
+
+settings:
+  - key: enabled
+    label: 启用 reCAPTCHA
+    description: ''
+    type: bool
+    default: false
+    ui:
+      component: switch
+      order: 10
+  - key: site_key
+    label: Site Key
+    description: Google reCAPTCHA Site Key
+    type: str
+    default: ''
+    ui:
+      component: text
+      required: true
+      order: 20
+  - key: secret_key
+    label: Secret Key
+    description: Google reCAPTCHA Secret Key
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 30
+  - key: version
+    label: 版本
+    description: v2 或 v3
+    type: str
+    default: v2
+    ui:
+      component: text
+      order: 40
+  - key: action
+    label: v3 Action
+    description: reCAPTCHA v3 action 名称
+    type: str
+    default: login
+    ui:
+      component: text
+      order: 50
+  - key: minimum_score
+    label: 最低分数
+    description: reCAPTCHA v3 最低可信分数
+    type: float
+    default: 0.5
+    ui:
+      component: number
+      order: 60
+
+config_entry:
+  name: CaptchaRecaptchaConfig
+  entry: CaptchaRecaptchaConfig.vue
+  title: Google reCAPTCHA 配置
+  icon: mdi-google
+  props:
+    title: Google reCAPTCHA 配置

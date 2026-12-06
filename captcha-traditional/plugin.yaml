@@ -1,0 +1,105 @@
+id: captcha-traditional
+group: auth
+name: 传统图形验证码
+version: 1.0.0
+author: Tenon
+description: 传统图形验证码适配器，负责生成和验证一次性图片 Challenge。
+api_version: 2
+sdk_version: "^3.0"
+bootstrap_auth_adapter: true
+i18n:
+  zh-hans:
+    name: 传统图形验证码
+    description: 传统图形验证码适配器，负责生成和验证一次性图片 Challenge。
+  en:
+    name: Traditional Image Captcha
+    description: Traditional image captcha adapter that generates and verifies one-time image challenges.
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 声明传统图形验证码 Challenge 和验证 Hook, en: Declare traditional captcha challenge and verification hooks }
+    effect: { zh-CN: 系统验证码核心会调用本插件生成图片并校验答案, en: System Captcha Core calls this plugin to generate images and verify answers }
+  - permission: setting.define
+    purpose: { zh-CN: 注册传统图形验证码配置项, en: Register traditional captcha settings }
+    effect: { zh-CN: 管理员可以独立配置该适配器, en: Admins can configure this adapter independently }
+  - permission: setting.read
+    purpose: { zh-CN: 读取传统图形验证码启用状态、长度、有效期和密钥, en: Read the adapter enable state, length, TTL, and secret }
+    effect: { zh-CN: 适配器按管理员配置注册服务商并生成验证码, en: The adapter registers the provider and generates captchas from admin settings }
+  - permission: setting.write
+    purpose: { zh-CN: 生成和保存传统图形验证码签名密钥, en: Generate and store the traditional captcha signing secret }
+    effect: { zh-CN: 验证码答案只保存哈希，不保存明文, en: Captcha answers are stored as hashes only }
+  - permission: event.subscribe
+    purpose: { zh-CN: 监听本插件配置变更并刷新传统图形验证码服务商定义, en: Listen for this plugin's setting changes and refresh the provider definition }
+    effect: { zh-CN: 管理员修改启用状态后登录验证码配置会即时生效, en: Login captcha configuration is refreshed after admins update adapter settings }
+  - permission: frontend.component
+    purpose: { zh-CN: 注册传统图形验证码配置入口, en: Register the traditional captcha config entry }
+    effect: { zh-CN: 管理端可展示该适配器配置, en: The admin UI can show this adapter configuration }
+
+cache_namespaces:
+  - name: challenge
+    operations: [get, set, delete]
+    key_fields:
+      - name: challenge_id
+        type: str
+        max_length: 128
+    default_ttl_seconds: 300
+    max_ttl_seconds: 900
+    max_value_bytes: 2048
+    loss_tolerance: acceptable
+    recovery: refresh_challenge
+    sensitive: true
+
+settings:
+  - key: enabled
+    label: 启用传统图形验证码
+    description: ''
+    type: bool
+    default: true
+    ui:
+      component: switch
+      order: 10
+  - key: challenge_ttl_seconds
+    label: 验证码有效期（秒）
+    description: 过期后需重新获取
+    type: int
+    default: 300
+    ui:
+      component: number
+      required: true
+      order: 20
+  - key: code_length
+    label: 验证码长度
+    description: 字符数
+    type: int
+    default: 5
+    ui:
+      component: number
+      required: true
+      order: 30
+  - key: secret
+    label: 图形验证码密钥
+    description: 自动生成，用于哈希图形验证码答案。
+    type: str
+    default: ''
+    ui:
+      hidden: true
+      readonly: true
+      component: password
+      order: 90
+  - key: skip_verification
+    label: 跳过验证码校验（仅测试环境）
+    description: 打开后不校验验证码答案，供自动化与本地联调使用。
+    type: bool
+    default: false
+    ui:
+      hidden: true
+      component: switch
+      order: 100
+
+config_entry:
+  name: CaptchaTraditionalConfig
+  entry: CaptchaTraditionalConfig.vue
+  title: 传统图形验证码配置
+  icon: mdi-image-text
+  props:
+    title: 传统图形验证码配置

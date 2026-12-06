@@ -1,0 +1,102 @@
+id: captcha-hcaptcha
+group: auth
+name: hCaptcha
+version: 1.0.0
+api_version: 2
+sdk_version: "^3.0"
+author: Tenon
+description: hCaptcha 验证码适配器。
+i18n:
+  zh-hans:
+    name: hCaptcha
+    description: 接入 hCaptcha 登录验证码。
+  en:
+    name: hCaptcha
+    description: hCaptcha login captcha adapter.
+
+permissions:
+  - permission: plugin.hook
+    purpose: { zh-CN: 提供 hCaptcha 服务端验证 Hook, en: Provide the hCaptcha server-side verification hook }
+    effect: { zh-CN: 系统验证码核心会调用本插件校验 hCaptcha token, en: System Captcha Core calls this plugin to verify hCaptcha tokens }
+  - permission: event.subscribe
+    purpose: { zh-CN: 监听本插件配置变更并刷新 hCaptcha 服务商定义, en: Listen for this plugin's setting changes and refresh the hCaptcha provider definition }
+    effect: { zh-CN: 管理员修改 Site Key、Secret Key、主题或尺寸后登录验证码配置会即时生效, en: Login captcha configuration is refreshed after admins update keys, theme, or size }
+  - permission: setting.define
+    purpose: { zh-CN: 注册 hCaptcha 配置项, en: Register hCaptcha settings }
+    effect: { zh-CN: 系统会创建 hCaptcha 插件自己的设置项, en: The system creates settings under the hCaptcha plugin namespace }
+  - permission: setting.read
+    purpose: { zh-CN: 读取 hCaptcha Site Key 和 Secret Key, en: Read hCaptcha Site Key and Secret Key }
+    effect: { zh-CN: 插件按管理员配置渲染并验证 hCaptcha, en: The plugin renders and verifies hCaptcha from admin settings }
+  - permission: network.access
+    purpose: { zh-CN: 请求 hCaptcha siteverify 接口, en: Call the hCaptcha siteverify endpoint }
+    effect: { zh-CN: 插件会向 hCaptcha 发送验证码 token、secret、sitekey 和用户 IP, en: The plugin sends captcha token, secret, sitekey, and user IP to hCaptcha }
+  - permission: frontend.component
+    purpose: { zh-CN: 注册 hCaptcha 配置入口, en: Register the hCaptcha config entry }
+    effect: { zh-CN: 管理端会加载 hCaptcha Vue3 配置页面, en: The admin UI can load the hCaptcha Vue 3 config page }
+
+network:
+  egress:
+    - name: hcaptcha_verify
+      schemes: [https]
+      hosts: [hcaptcha.com]
+      methods: [POST]
+      timeout_seconds: 10
+      max_response_bytes: 65536
+      allow_private_network: false
+      purpose: { zh-CN: 校验 hCaptcha token, en: Verify hCaptcha tokens }
+
+events:
+  - name: system.setting_changed
+    handler: on_setting_changed
+
+settings:
+  - key: enabled
+    label: 启用 hCaptcha
+    description: ''
+    type: bool
+    default: false
+    ui:
+      component: switch
+      order: 10
+  - key: site_key
+    label: Site Key
+    description: hCaptcha Site Key
+    type: str
+    default: ''
+    ui:
+      component: text
+      required: true
+      order: 20
+  - key: secret_key
+    label: Secret Key
+    description: hCaptcha Secret Key
+    type: str
+    default: ''
+    ui:
+      component: password
+      required: true
+      order: 30
+  - key: theme
+    label: 主题
+    description: light 或 dark
+    type: str
+    default: light
+    ui:
+      component: text
+      order: 40
+  - key: size
+    label: 尺寸
+    description: normal、compact 或 invisible
+    type: str
+    default: normal
+    ui:
+      component: text
+      order: 50
+
+config_entry:
+  name: CaptchaHcaptchaConfig
+  entry: CaptchaHcaptchaConfig.vue
+  title: hCaptcha 配置
+  icon: mdi-shield-account-outline
+  props:
+    title: hCaptcha 配置
