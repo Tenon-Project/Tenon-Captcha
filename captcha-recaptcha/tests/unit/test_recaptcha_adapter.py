@@ -1,4 +1,5 @@
 from __future__ import annotations
+from src.tests.plugin_modules import plugin_paths_for
 
 import importlib.util
 from pathlib import Path
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 import yaml
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = plugin_paths_for(__file__).root
 
 
 def load_backend():
