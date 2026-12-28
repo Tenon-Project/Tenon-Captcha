@@ -1,3 +1,9 @@
+"""传统图形验证码 v3 边界测试。
+
+验证插件清单声明、敏感缓存命名空间使用、PNG 图片生成，以及并发
+首挑战密钥初始化的收敛性。
+"""
+
 import importlib.util
 import threading
 from pathlib import Path
@@ -12,6 +18,7 @@ PLUGIN_DIR = Path(__file__).resolve().parents[1]
 
 
 def _backend_module():
+    """按文件路径加载 backend 模块，返回已执行的模块对象。"""
     spec = importlib.util.spec_from_file_location("captcha_traditional_v3_backend", PLUGIN_DIR / "backend" / "__init__.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -20,6 +27,7 @@ def _backend_module():
 
 
 def test_captcha_uses_v3_sensitive_namespace_and_sdk_hooks(monkeypatch):
+    """验证清单声明、缓存命名空间用法及 Challenge 生成与一次性校验。"""
     manifest = yaml.safe_load((PLUGIN_DIR / "plugin.yaml").read_text(encoding="utf-8"))
     source = (PLUGIN_DIR / "backend" / "__init__.py").read_text(encoding="utf-8")
     assert manifest["api_version"] == 2
@@ -51,11 +59,14 @@ def test_first_challenge_secret_initialization_converges_under_contention(monkey
     module = _backend_module()
 
     class AtomicSettings:
+        """模拟宿主原子初始化密钥的设置替身。"""
+
         def __init__(self):
             self.value = ""
             self._lock = threading.Lock()
 
         def initialize_if_empty(self, key, candidate):
+            """键为空时写入候选值并加锁保证原子性，否则返回已有值。"""
             assert key == "secret"
             with self._lock:
                 if not self.value:
@@ -71,6 +82,7 @@ def test_first_challenge_secret_initialization_converges_under_contention(monkey
     hashes: list[str] = []
 
     def build_hash():
+        """等待屏障对齐后并发计算答案哈希。"""
         barrier.wait()
         hashes.append(module._hash_answer(context, "ABCDE"))
 

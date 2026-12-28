@@ -1,3 +1,10 @@
+"""传统图形验证码插件后端。
+
+在服务端生成一次性图形验证码 Challenge 并校验用户答案：答案以
+HMAC-SHA256 哈希存入缓存，图片以 PNG data URL 形式返回，全程不下发
+验证码明文。
+"""
+
 import base64
 import hashlib
 import hmac
@@ -20,27 +27,32 @@ plugin = Plugin("captcha-traditional")
 
 @plugin.lifecycle("load")
 def on_load(ctx):
+    """插件加载时注册传统图形验证码适配器。"""
     register_adapter(_provider_definition(ctx))
     Log.info("传统图形验证码适配器已加载")
 
 
 @plugin.lifecycle("enable")
 def on_enable(ctx):
+    """插件启用时重新注册传统图形验证码适配器。"""
     register_adapter(_provider_definition(ctx))
 
 
 @plugin.lifecycle("disable")
 def on_disable(_ctx):
+    """插件禁用时注销传统图形验证码适配器。"""
     _unregister_provider()
 
 
 @plugin.lifecycle("unload")
 def on_unload(_ctx):
+    """插件卸载时注销传统图形验证码适配器。"""
     _unregister_provider()
 
 
 @plugin.event("system.setting_changed")
 def on_setting_changed(ctx, event: PluginEvent):
+    """监听系统设置变更事件，仅当传统验证码自身配置变化时重新注册适配器。"""
     changed = event.data.get("changed") or []
     if any(str(key).startswith("plugin.captcha-traditional.") for key in changed):
         register_adapter(_provider_definition(ctx))
@@ -69,6 +81,17 @@ def _captcha_disabled_for_testing(ctx) -> bool:
 
 @plugin.plugin_hook("challenge", description="生成传统图形验证码 Challenge。")
 def challenge(ctx, provider=None, context=None, **_kwargs):
+    """生成传统图形验证码 Challenge。
+
+    Args:
+        ctx: 插件上下文，提供缓存与设置配置。
+        provider: 调用方传入的适配器定义，用于取名称与客户端配置。
+        context: 请求上下文，可携带需要展示的错误信息。
+
+    Returns:
+        含 challenge_id、PNG 图片 data URL 与过期时间的字典；
+        校验被禁用时返回 required 为 False 的占位 Challenge。
+    """
     if _captcha_disabled_for_testing(ctx):
         return {
             "id": "traditional",
@@ -106,6 +129,16 @@ def challenge(ctx, provider=None, context=None, **_kwargs):
 
 @plugin.plugin_hook("verify", description="验证传统图形验证码答案。")
 def verify(ctx, token_payload=None, context=None, **_kwargs):
+    """校验传统图形验证码答案。
+
+    Args:
+        ctx: 插件上下文，提供缓存与设置配置。
+        token_payload: 前端提交的载荷，需包含 challenge_id 与 answer 字段。
+        context: 请求上下文，当前未使用。
+
+    Returns:
+        验证结果字典：success 表示是否通过，msg 为错误信息。
+    """
     if _captcha_disabled_for_testing(ctx):
         return {"success": True, "msg": ""}
     payload = token_payload or {}
@@ -125,6 +158,7 @@ def verify(ctx, token_payload=None, context=None, **_kwargs):
 
 
 def _unregister_provider():
+    """注销传统图形验证码适配器，失败时仅记录警告。"""
     try:
         unregister_adapter("traditional")
     except Exception as exc:
@@ -132,6 +166,7 @@ def _unregister_provider():
 
 
 def _provider_definition(ctx):
+    """构建传统图形验证码适配器定义。"""
     enabled = bool(ctx.settings.get("enabled", True))
     return {
         "id": "traditional", "name": "传统图形验证码", "type": "traditional",
@@ -146,6 +181,7 @@ def _provider_definition(ctx):
 
 
 def _challenge_ttl(ctx):
+    """读取 Challenge 有效期秒数，限制在 30-900 秒，非法配置回退 300 秒。"""
     try:
         return max(30, min(900, int(ctx.settings.get("challenge_ttl_seconds", 300))))
     except (TypeError, ValueError):
@@ -153,6 +189,7 @@ def _challenge_ttl(ctx):
 
 
 def _code_length(ctx):
+    """读取验证码字符长度，限制在 4-8 位，非法配置回退 5 位。"""
     try:
         return max(4, min(8, int(ctx.settings.get("code_length", 5))))
     except (TypeError, ValueError):
@@ -160,6 +197,15 @@ def _code_length(ctx):
 
 
 def _hash_answer(ctx, answer):
+    """使用设置中的签名密钥计算答案的 HMAC-SHA256 哈希。
+
+    Args:
+        ctx: 插件上下文，提供设置配置。
+        answer: 用户提交的验证码答案。
+
+    Returns:
+        答案归一化（去空白、转小写）后的 HMAC-SHA256 十六进制摘要。
+    """
     # 不能用 get 后 set 初始化：并发首个 challenge 会生成两个不同密钥，
     # 使先写 challenge 的答案哈希永久无法匹配。宿主原子返回竞争赢家。
     secret = str(
@@ -172,6 +218,7 @@ def _hash_answer(ctx, answer):
 
 
 def _random_code(length):
+    """生成排除易混淆字符（0/O/1/I/L）的随机验证码字符串。"""
     alphabet = string.ascii_uppercase + string.digits
     candidates = tuple(char for char in alphabet if char not in set("0O1IL"))
     return "".join(secrets.choice(candidates) for _ in range(length))
@@ -417,6 +464,7 @@ def _build_png_data_url(text: str) -> str:
         stroke_r = random.uniform(1.45, 1.8)
 
         def _transform(pt: tuple[float, float]) -> tuple[float, float]:
+            """将归一化字形坐标变换为带随机缩放、倾斜与旋转的画布坐标。"""
             lx = (pt[0] - 0.5) * glyph_w
             ly = (pt[1] - 0.5) * glyph_h
             sx = lx + shear * ly

@@ -24,9 +24,11 @@ class _FakeSettings:
     """最小设置对象，只实现被测代码读取的 ``get``。"""
 
     def __init__(self, values: Mapping[str, Any]) -> None:
+        """以给定键值对初始化设置。"""
         self._values = dict(values)
 
     def get(self, key: str, default: Any = None) -> Any:
+        """按键读取配置值，缺失时返回默认值。"""
         return self._values.get(key, default)
 
 
@@ -34,10 +36,12 @@ class _FakeCtx:
     """最小插件上下文，只带 ``settings``。"""
 
     def __init__(self, values: Mapping[str, Any]) -> None:
+        """以给定键值对构建设置替身。"""
         self.settings = _FakeSettings(values)
 
 
 def _backend():
+    """加载 captcha-traditional 后端模块。"""
     return load_plugin_module("captcha-traditional", "__init__")
 
 

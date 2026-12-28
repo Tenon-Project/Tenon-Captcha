@@ -1,3 +1,9 @@
+"""腾讯云验证码适配器 v3 边界测试。
+
+验证插件清单声明的 API/SDK 版本、声明式网络出口，以及 verify Hook
+经声明出口完成腾讯云校验的行为。
+"""
+
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +15,7 @@ PLUGIN_DIR = Path(__file__).resolve().parents[1]
 
 
 def _backend_module():
+    """按文件路径加载 backend 模块，返回已执行的模块对象。"""
     spec = importlib.util.spec_from_file_location("captcha_tencent_v3_backend", PLUGIN_DIR / "backend" / "__init__.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -17,6 +24,7 @@ def _backend_module():
 
 
 def test_tencent_adapter_uses_declared_v3_network_egress():
+    """验证清单声明 v3 出口，且 verify 经声明出口完成校验。"""
     manifest = yaml.safe_load((PLUGIN_DIR / "plugin.yaml").read_text(encoding="utf-8"))
     source = (PLUGIN_DIR / "backend" / "__init__.py").read_text(encoding="utf-8")
     assert manifest["api_version"] == 2

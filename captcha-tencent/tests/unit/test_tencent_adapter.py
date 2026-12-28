@@ -1,3 +1,9 @@
+"""腾讯云验证码适配器单元测试。
+
+验证清单敏感凭据配置组件、适配器定义仅暴露公开应用 ID，以及异常
+响应中的凭据脱敏行为。
+"""
+
 from __future__ import annotations
 from src.tests.plugin_modules import plugin_paths_for
 
@@ -12,6 +18,7 @@ ROOT = plugin_paths_for(__file__).root
 
 
 def load_backend():
+    """按文件路径加载 backend 模块，返回已执行的模块对象。"""
     spec = importlib.util.spec_from_file_location("captcha_tencent_backend_for_tests", ROOT / "backend" / "__init__.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -20,6 +27,7 @@ def load_backend():
 
 
 def test_manifest_uses_password_components_for_sensitive_credentials():
+    """验证清单中所有敏感凭据配置均使用 password 组件。"""
     manifest = yaml.safe_load((ROOT / "plugin.yaml").read_text(encoding="utf-8"))
     settings = {item["key"]: item for item in manifest["settings"]}
 
@@ -29,6 +37,7 @@ def test_manifest_uses_password_components_for_sensitive_credentials():
 
 
 def test_provider_definition_exposes_only_public_site_key():
+    """验证适配器定义仅暴露公开应用 ID，不泄漏任何密钥。"""
     module = load_backend()
     settings = SimpleNamespace(get=lambda key, default=None: {
         "enabled": True,
@@ -48,6 +57,7 @@ def test_provider_definition_exposes_only_public_site_key():
 
 
 def test_verify_exception_response_redacts_secret_marker():
+    """验证上游异常信息中的密钥被脱敏，不泄漏到返回消息。"""
     module = load_backend()
     settings = SimpleNamespace(get=lambda key, default=None: {
         "secret_id": "AKID123456",

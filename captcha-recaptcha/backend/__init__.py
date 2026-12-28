@@ -1,3 +1,9 @@
+"""Google reCAPTCHA 验证码插件后端。
+
+向验证码公共服务注册 Google reCAPTCHA 适配器，并通过 verify Hook
+调用 siteverify 接口校验前端提交的 token，v3 场景下额外校验评分阈值。
+"""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -15,28 +21,33 @@ _VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify"
 
 @plugin.lifecycle("load")
 def on_load(ctx):
+    """插件加载时注册 Google reCAPTCHA 验证码适配器。"""
     register_adapter(_provider_definition(ctx))
     ctx.log.info("Google reCAPTCHA 验证码适配器已加载")
 
 
 @plugin.lifecycle("enable")
 def on_enable(ctx):
+    """插件启用时重新注册 Google reCAPTCHA 验证码适配器。"""
     register_adapter(_provider_definition(ctx))
     ctx.log.info("Google reCAPTCHA 验证码适配器已启用")
 
 
 @plugin.lifecycle("disable")
 def on_disable(_ctx):
+    """插件禁用时注销 Google reCAPTCHA 适配器。"""
     _unregister_provider()
 
 
 @plugin.lifecycle("unload")
 def on_unload(_ctx):
+    """插件卸载时注销 Google reCAPTCHA 适配器。"""
     _unregister_provider()
 
 
 @plugin.event("system.setting_changed")
 def on_setting_changed(ctx, event: PluginEvent):
+    """监听系统设置变更事件，仅当 reCAPTCHA 自身配置变化时重新注册适配器。"""
     changed = event.data.get("changed") if isinstance(event.data, Mapping) else ()
     if any(str(key).startswith("plugin.captcha-recaptcha.") for key in (changed or ())):
         register_adapter(_provider_definition(ctx))
@@ -44,6 +55,17 @@ def on_setting_changed(ctx, event: PluginEvent):
 
 @plugin.plugin_hook("verify", description="验证 Google reCAPTCHA token。")
 def verify(ctx, token_payload=None, context=None, **_kwargs):
+    """调用 reCAPTCHA siteverify 接口验证前端提交的 token。
+
+    Args:
+        ctx: 插件上下文，提供 settings 配置与受控网络出口。
+        token_payload: 前端提交的载荷，需包含 token 字段。
+        context: 请求上下文，可携带客户端 ip。
+
+    Returns:
+        验证结果字典：success 表示是否通过（含评分阈值判定），
+        msg 为错误码汇总，raw 为原始响应。
+    """
     payload = token_payload if isinstance(token_payload, Mapping) else {}
     request_context = context if isinstance(context, Mapping) else {}
     token = str(payload.get("token") or "").strip()
@@ -85,6 +107,7 @@ def verify(ctx, token_payload=None, context=None, **_kwargs):
 
 
 def _unregister_provider() -> None:
+    """注销 Google reCAPTCHA 适配器，失败时仅记录警告。"""
     try:
         unregister_adapter("recaptcha")
     except Exception as exc:
@@ -92,6 +115,7 @@ def _unregister_provider() -> None:
 
 
 def _provider_definition(ctx) -> dict[str, object]:
+    """构建 Google reCAPTCHA 适配器定义，包含前端渲染配置与缺失配置项。"""
     missing = _missing_config(ctx)
     return {
         "id": "recaptcha",
@@ -118,6 +142,7 @@ def _provider_definition(ctx) -> dict[str, object]:
 
 
 def _minimum_score(ctx) -> float:
+    """读取 v3 最低评分阈值，配置非法时回退默认值 0.5。"""
     try:
         return float(ctx.settings.get("minimum_score", 0.5))
     except (TypeError, ValueError):
@@ -125,4 +150,5 @@ def _minimum_score(ctx) -> float:
 
 
 def _missing_config(ctx) -> list[str]:
+    """返回缺失的必填配置键列表（site_key、secret_key）。"""
     return [key for key in ("site_key", "secret_key") if not str(ctx.settings.get(key, "") or "")]

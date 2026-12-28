@@ -1,3 +1,10 @@
+"""腾讯云验证码插件后端。
+
+向验证码公共服务注册腾讯云验证码适配器，并通过 verify Hook 以
+TC3-HMAC-SHA256 签名调用 DescribeCaptchaResult 接口校验前端提交的
+ticket 与 randstr。
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -19,28 +26,33 @@ _HOST = "captcha.tencentcloudapi.com"
 
 @plugin.lifecycle("load")
 def on_load(ctx):
+    """插件加载时注册腾讯云验证码适配器。"""
     register_adapter(_provider_definition(ctx))
     ctx.log.info("腾讯云验证码适配器已加载")
 
 
 @plugin.lifecycle("enable")
 def on_enable(ctx):
+    """插件启用时重新注册腾讯云验证码适配器。"""
     register_adapter(_provider_definition(ctx))
     ctx.log.info("腾讯云验证码适配器已启用")
 
 
 @plugin.lifecycle("disable")
 def on_disable(_ctx):
+    """插件禁用时注销腾讯云验证码适配器。"""
     _unregister_provider()
 
 
 @plugin.lifecycle("unload")
 def on_unload(_ctx):
+    """插件卸载时注销腾讯云验证码适配器。"""
     _unregister_provider()
 
 
 @plugin.event("system.setting_changed")
 def on_setting_changed(ctx, event: PluginEvent):
+    """监听系统设置变更事件，仅当腾讯云验证码自身配置变化时重新注册适配器。"""
     changed = event.data.get("changed") if isinstance(event.data, Mapping) else ()
     if any(str(key).startswith("plugin.captcha-tencent.") for key in (changed or ())):
         register_adapter(_provider_definition(ctx))
@@ -48,6 +60,17 @@ def on_setting_changed(ctx, event: PluginEvent):
 
 @plugin.plugin_hook("verify", description="验证腾讯云验证码 ticket 和 randstr。")
 def verify(ctx, token_payload=None, context=None, **_kwargs):
+    """调用腾讯云 DescribeCaptchaResult 接口验证前端提交的 ticket。
+
+    Args:
+        ctx: 插件上下文，提供 settings 配置与受控网络出口。
+        token_payload: 前端提交的载荷，需包含 ticket 与 randstr 字段。
+        context: 请求上下文，可携带客户端 ip。
+
+    Returns:
+        验证结果字典：success 表示是否通过，msg 为错误信息，
+        raw 为原始响应。
+    """
     payload = token_payload if isinstance(token_payload, Mapping) else {}
     request_context = context if isinstance(context, Mapping) else {}
     ticket = str(payload.get("ticket") or payload.get("token") or "").strip()
@@ -92,6 +115,7 @@ def verify(ctx, token_payload=None, context=None, **_kwargs):
 
 
 def _unregister_provider() -> None:
+    """注销腾讯云验证码适配器，失败时仅记录警告。"""
     try:
         unregister_adapter("tencent")
     except Exception as exc:
@@ -99,6 +123,7 @@ def _unregister_provider() -> None:
 
 
 def _provider_definition(ctx) -> dict[str, object]:
+    """构建腾讯云验证码适配器定义，包含前端脚本配置与缺失配置项。"""
     missing = _missing_config(ctx)
     return {
         "id": "tencent",
@@ -121,6 +146,7 @@ def _provider_definition(ctx) -> dict[str, object]:
 
 
 def _missing_config(ctx) -> list[str]:
+    """返回缺失的必填配置键列表（应用 ID 与各项密钥）。"""
     missing = []
     if not int(ctx.settings.get("captcha_app_id", 0) or 0):
         missing.append("captcha_app_id")
@@ -131,6 +157,7 @@ def _missing_config(ctx) -> list[str]:
 
 
 def _tencent_json_request(ctx, secret_id, secret_key, host, action, version, payload):
+    """按腾讯云 TC3-HMAC-SHA256 规范签名并发起 JSON 请求。"""
     timestamp = int(time.time())
     date = time.strftime("%Y-%m-%d", time.gmtime(timestamp))
     body = json.dumps(payload, separators=(",", ":"))
@@ -167,6 +194,7 @@ def _tencent_json_request(ctx, secret_id, secret_key, host, action, version, pay
 
 
 def _signing_key(secret_key, date, service):
+    """派生 TC3 签名密钥：密钥 -> 日期 -> 服务 -> 请求串逐级 HMAC。"""
     secret_date = hmac.new(("TC3" + secret_key).encode(), date.encode(), hashlib.sha256).digest()
     secret_service = hmac.new(secret_date, service.encode(), hashlib.sha256).digest()
     return hmac.new(secret_service, b"tc3_request", hashlib.sha256).digest()
