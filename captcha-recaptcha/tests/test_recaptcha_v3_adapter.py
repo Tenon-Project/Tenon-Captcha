@@ -35,6 +35,7 @@ class _Network:
     """测试用网络替身，记录调用参数并返回高分成功响应。"""
 
     def __init__(self):
+        """初始化空的出站调用记录列表。"""
         self.calls = []
 
     def post(self, egress, **kwargs):

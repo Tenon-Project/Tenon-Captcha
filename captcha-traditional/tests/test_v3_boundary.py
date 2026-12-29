@@ -62,6 +62,7 @@ def test_first_challenge_secret_initialization_converges_under_contention(monkey
         """模拟宿主原子初始化密钥的设置替身。"""
 
         def __init__(self):
+            """初始化空值存储与互斥锁。"""
             self.value = ""
             self._lock = threading.Lock()
 

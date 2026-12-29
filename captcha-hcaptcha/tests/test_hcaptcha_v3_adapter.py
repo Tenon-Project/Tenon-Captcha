@@ -27,6 +27,7 @@ class _Settings:
     """测试用最小 settings 替身，提供预置配置值。"""
 
     def __init__(self):
+        """预置 provider secret、site key 与启用标记。"""
         self._values = {"secret_key": "provider-secret", "site_key": "site-key", "enabled": True}
 
     def get(self, key, default=None):
@@ -38,6 +39,7 @@ class _Network:
     """测试用网络替身，记录调用参数并返回成功响应。"""
 
     def __init__(self):
+        """初始化空的出站调用记录列表。"""
         self.calls = []
 
     def post(self, egress, **kwargs):
