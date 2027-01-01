@@ -1,6 +1,6 @@
 # Tenon-Captcha
 
-[Tenon](https://github.com/skyfsj/Tenon) 的内置人机验证插件组，为登录与防滥用场景提供验证码校验。
+[Tenon](https://github.com/Tenon-Project/Tenon) 的内置人机验证插件组，为登录与防滥用场景提供验证码校验。
 
 ## 包含插件
 
